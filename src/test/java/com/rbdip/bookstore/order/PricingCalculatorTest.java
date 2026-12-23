@@ -67,6 +67,41 @@ class PricingCalculatorTest {
 
     @ParameterizedTest
     @CsvSource({
+        "1111.11,  1000.00",
+        "1111.115,  980.00",
+        "1111.12,   980.01"
+    })
+    void checksThresholdAfterVipDiscountBeforeRounding(String price, BigDecimal expected) {
+        BigDecimal total = calculator.calculateOrderTotal(List.of(item(price, 1)), "vip", null);
+
+        assertThat(total).isEqualTo(expected);
+    }
+
+    @Test
+    void appliesLargeOrderDiscountOnceAfterAllOtherDiscounts() {
+        List<LineItem> items = List.of(item("100", 11), item("100", 5));
+
+        BigDecimal total = calculator.calculateOrderTotal(items, "wholesale", "SAVE20PERCENT");
+
+        assertThat(total).isEqualTo(new BigDecimal("1029.59"));
+    }
+
+    @Test
+    void doesNotCombineQuantitiesAcrossLinesForBulkDiscount() {
+        List<LineItem> items = List.of(item("10", 6), item("20", 5));
+
+        assertThat(calculator.calculateOrderTotal(items, "regular", null)).isEqualTo(new BigDecimal("160.00"));
+    }
+
+    @Test
+    void fixedCouponCanExhaustAnOrderAfterCustomerDiscount() {
+        BigDecimal total = calculator.calculateOrderTotal(List.of(item("11", 1)), "vip", "SAVE10");
+
+        assertThat(total).isEqualTo(new BigDecimal("0.00"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
         "-1,    ,       0.00",
         "0,     ,       0.00",
         "9.99,  SAVE10, 0.00",
